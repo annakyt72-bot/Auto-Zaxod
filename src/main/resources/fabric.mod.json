@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "autozaxod",
+  "version": "${version}",
+  "name": "AutoZaxod",
+  "description": "Automatic CrystalCraft reconnect helper.",
+  "authors": ["annakyt72-bot"],
+  "license": "MIT",
+  "icon": "assets/autozaxod/icon.png",
+  "environment": "client",
+  "entrypoints": { "client": ["ru.autozaxod.client.AutoZaxodClient"] },
+  "depends": { "fabricloader": ">=0.20.1", "minecraft": "~1.21.11", "java": ">=21", "fabric-api": "*" }
+}
