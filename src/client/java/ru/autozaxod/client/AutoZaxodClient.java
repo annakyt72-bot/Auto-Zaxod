@@ -21,7 +21,7 @@ public class AutoZaxodClient implements ClientModInitializer {
     private static boolean clickedMode = false;
 
     @Override public void onInitializeClient() {
-        openMenu = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.autozaxod.open", GLFW.GLFW_KEY_GRAVE_ACCENT, "category.autozaxod"));
+        openMenu = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.autozaxod.open", GLFW.GLFW_KEY_GRAVE_ACCENT, KeyMapping.Category.MISC));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             if (CONFIG.autoReconnect) {
                 reconnectTicks = Math.max(20, CONFIG.reconnectDelaySeconds * 20);
@@ -33,7 +33,7 @@ public class AutoZaxodClient implements ClientModInitializer {
             if (client.player == null && client.level == null && reconnectTicks >= 0 && --reconnectTicks <= 0) {
                 reconnectTicks = -1;
                 ServerData server = new ServerData("CrystalCraft", CONFIG.serverAddress, ServerData.Type.OTHER);
-                ConnectScreen.startConnecting(new TitleScreen(), client, ServerAddress.parse(CONFIG.serverAddress), server, false, null);
+                ConnectScreen.startConnecting(new TitleScreen(), client, ServerAddress.parseString(CONFIG.serverAddress), server, false, null);
             }
             if (client.player != null && client.screen != null && client.screen.getTitle().getString().toLowerCase().contains("выбор режима")) {
                 if (++modeMenuTicks >= 8 && !clickedMode && client.gameMode != null) {
