@@ -11,6 +11,8 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Items;
 import org.lwjgl.glfw.GLFW;
 
 public class AutoZaxodClient implements ClientModInitializer {
@@ -19,10 +21,18 @@ public class AutoZaxodClient implements ClientModInitializer {
     private static int reconnectTicks = -1;
     private static int modeMenuTicks = 0;
     private static boolean clickedMode = false;
+    private static int hubStarDelay = -1;
+    private static boolean clickedHubStar = false;
 
     @Override public void onInitializeClient() {
         openMenu = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.autozaxod.open", GLFW.GLFW_KEY_GRAVE_ACCENT, KeyMapping.Category.MISC));
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            hubStarDelay = 30;
+            clickedHubStar = false;
+        });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            hubStarDelay = -1;
+            clickedHubStar = false;
             if (CONFIG.autoReconnect) {
                 reconnectTicks = Math.max(20, CONFIG.reconnectDelaySeconds * 20);
                 clickedMode = false;
@@ -30,6 +40,22 @@ public class AutoZaxodClient implements ClientModInitializer {
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openMenu.consumeClick()) client.setScreen(new AutoZaxodScreen());
+            if (hubStarDelay >= 0 && client.player != null && client.gameMode != null && !clickedHubStar) {
+                if (hubStarDelay > 0) {
+                    hubStarDelay--;
+                } else {
+                    for (int slot = 0; slot < 9; slot++) {
+                        if (client.player.getInventory().getItem(slot).is(Items.NETHER_STAR)) {
+                            client.player.getInventory().setSelectedSlot(slot);
+                            client.gameMode.useItem(client.player, InteractionHand.MAIN_HAND);
+                            clickedHubStar = true;
+                            hubStarDelay = -1;
+                            break;
+                        }
+                    }
+                    if (!clickedHubStar) hubStarDelay = 10;
+                }
+            }
             if (client.player == null && client.level == null && reconnectTicks >= 0 && --reconnectTicks <= 0) {
                 reconnectTicks = -1;
                 ServerData server = new ServerData("CrystalCraft", CONFIG.serverAddress, ServerData.Type.OTHER);
