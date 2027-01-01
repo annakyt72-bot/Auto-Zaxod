@@ -7,6 +7,9 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.network.chat.Component;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.client.gui.screens.ConnectScreen;
@@ -23,16 +26,19 @@ public class AutoZaxodClient implements ClientModInitializer {
     private static boolean clickedMode = false;
     private static int hubStarDelay = -1;
     private static boolean clickedHubStar = false;
+    private static boolean acceptedResourcePack = false;
 
     @Override public void onInitializeClient() {
         openMenu = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.autozaxod.open", GLFW.GLFW_KEY_GRAVE_ACCENT, KeyMapping.Category.MISC));
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             hubStarDelay = 30;
             clickedHubStar = false;
+            acceptedResourcePack = false;
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             hubStarDelay = -1;
             clickedHubStar = false;
+            acceptedResourcePack = false;
             if (CONFIG.autoReconnect) {
                 reconnectTicks = Math.max(20, CONFIG.reconnectDelaySeconds * 20);
                 clickedMode = false;
@@ -40,6 +46,18 @@ public class AutoZaxodClient implements ClientModInitializer {
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openMenu.consumeClick()) client.setScreen(new AutoZaxodScreen());
+            if (client.screen instanceof ConfirmScreen && !acceptedResourcePack) {
+                for (var element : client.screen.children()) {
+                    if (element instanceof Button button) {
+                        String label = button.getMessage().getString().trim().toLowerCase();
+                        if (label.equals("да") || label.equals("yes")) {
+                            button.onPress();
+                            acceptedResourcePack = true;
+                            break;
+                        }
+                    }
+                }
+            }
             if (hubStarDelay >= 0 && client.player != null && client.gameMode != null && !clickedHubStar) {
                 if (hubStarDelay > 0) {
                     hubStarDelay--;
