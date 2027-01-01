@@ -51,7 +51,8 @@ public class AutoZaxodClient implements ClientModInitializer {
                     if (element instanceof Button button) {
                         String label = button.getMessage().getString().trim().toLowerCase();
                         if (label.equals("да") || label.equals("yes")) {
-                            button.onPress();
+                            client.screen.setFocused(button);
+                            client.screen.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0);
                             acceptedResourcePack = true;
                             break;
                         }
