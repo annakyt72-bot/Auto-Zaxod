@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
@@ -52,7 +53,7 @@ public class AutoZaxodClient implements ClientModInitializer {
                         String label = button.getMessage().getString().trim().toLowerCase();
                         if (label.equals("да") || label.equals("yes")) {
                             client.screen.setFocused(button);
-                            client.screen.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0);
+                            button.onPress(new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0));
                             acceptedResourcePack = true;
                             break;
                         }
