@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
@@ -28,38 +29,52 @@ public class AutoZaxodClient implements ClientModInitializer {
     private static boolean loginPending = false;
     private static int loginRetryTicks = 0;
     private static int loginCooldownTicks = 0;
-    private static boolean loginAttempted = false;
+    private static int loginAttempts = 0;
 
     private static void handleServerMessage(Component message) {
         String text = message.getString().toLowerCase(java.util.Locale.ROOT);
-        boolean asksForPassword = text.contains("парол")
-            || text.contains("/login")
-            || text.contains("/l ")
-            || text.contains("please log in")
-            || text.contains("please login")
-            || text.contains("authenticate");
+        boolean asksForPassword = text.contains("парол") || text.contains("/login")
+            || text.contains("/l ") || text.contains("please log in")
+            || text.contains("please login") || text.contains("authenticate");
         boolean loginSucceeded = text.contains("успешно авториз")
-            || text.contains("авторизация успеш")
-            || text.contains("добро пожаловать")
-            || text.contains("logged in")
-            || text.contains("successfully logged")
+            || text.contains("авторизация успеш") || text.contains("добро пожаловать")
+            || text.contains("logged in") || text.contains("successfully logged")
             || text.contains("login successful");
         if (loginSucceeded) {
-            loginPending = false;
-            loginRetryTicks = 0;
-            loginCooldownTicks = 0;
+            loginPending = false; loginRetryTicks = 0; loginCooldownTicks = 0; loginAttempts = 0;
         } else if (asksForPassword && CONFIG.loginPassword != null
-                && !CONFIG.loginPassword.isBlank() && !loginAttempted) {
+                && !CONFIG.loginPassword.isBlank() && loginAttempts < 3) {
             Minecraft.getInstance().execute(() -> {
-                if (Minecraft.getInstance().player != null
-                        && !loginPending && !loginAttempted && loginCooldownTicks <= 0) {
+                if (Minecraft.getInstance().player != null && !loginPending
+                        && loginAttempts < 3 && loginCooldownTicks <= 0) {
                     loginPending = true;
-                    loginRetryTicks = 500;
+                    loginRetryTicks = 0;
                 }
             });
         }
     }
+    private static boolean isModeSelectionScreen(AbstractContainerScreen<?> screen) {
+        String title = screen.getTitle().getString().toLowerCase(java.util.Locale.ROOT);
+        return title.contains("выбор") || title.contains("режим") || title.contains("сервер")
+            || title.contains("гриф") || title.contains("selector") || title.contains("game mode");
+    }
 
+    private static int findGriefSlot(Minecraft client) {
+        if (client.player == null) return -1;
+        var menu = client.player.containerMenu;
+        for (int i = 0; i < menu.slots.size(); i++) {
+            var stack = menu.getSlot(i).getItem();
+            if (stack.isEmpty()) continue;
+            String name = stack.getHoverName().getString().toLowerCase(java.util.Locale.ROOT);
+            if (name.contains("гриф") || name.contains("grief")) return i;
+        }
+        for (int i = 0; i < menu.slots.size(); i++) {
+            var stack = menu.getSlot(i).getItem();
+            if (stack.is(Items.LIME_CONCRETE) || stack.is(Items.GREEN_CONCRETE)
+                    || stack.is(Items.EMERALD_BLOCK) || stack.is(Items.LIME_WOOL)) return i;
+        }
+        return -1;
+    }
     @Override public void onInitializeClient() {
         openMenu = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.autozaxod.open", GLFW.GLFW_KEY_GRAVE_ACCENT, KeyMapping.Category.MISC));
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
@@ -68,7 +83,7 @@ public class AutoZaxodClient implements ClientModInitializer {
             loginPending = false;
             loginRetryTicks = 0;
             loginCooldownTicks = 0;
-            loginAttempted = false;
+            loginAttempts = 0;
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             hubStarDelay = -1;
@@ -76,7 +91,7 @@ public class AutoZaxodClient implements ClientModInitializer {
             loginPending = false;
             loginRetryTicks = 0;
             loginCooldownTicks = 0;
-            loginAttempted = false;
+            loginAttempts = 0;
             if (CONFIG.autoReconnect) {
                 reconnectTicks = Math.max(20, CONFIG.reconnectDelaySeconds * 20);
                 clickedMode = false;
@@ -96,13 +111,17 @@ public class AutoZaxodClient implements ClientModInitializer {
                         if (client.player.connection != null && CONFIG.loginPassword != null
                                 && !CONFIG.loginPassword.isBlank()) {
                             client.player.connection.sendCommand("login " + CONFIG.loginPassword);
-                            loginAttempted = true;
+                            loginAttempts++;
+                            if (loginAttempts < 3) loginRetryTicks = 600;
+                            else loginPending = false;
                         }
                     } catch (RuntimeException ignored) {
                         // Connection may have closed between the tick and command send.
                     } finally {
-                        loginPending = false;
-                        loginRetryTicks = 0;
+                        if (loginAttempts >= 3 || client.player == null) {
+                            loginPending = false;
+                            loginRetryTicks = 0;
+                        }
                     }
                 }
             }
@@ -140,20 +159,17 @@ public class AutoZaxodClient implements ClientModInitializer {
                     reconnectTicks = Math.max(20, CONFIG.reconnectDelaySeconds * 20);
                 }
             }
-            if (client.player != null && client.screen != null && client.screen.getTitle().getString().toLowerCase().contains("выбор режима")) {
-                if (++modeMenuTicks >= 8 && !clickedMode && client.gameMode != null) {
+            if (client.player != null && client.screen instanceof AbstractContainerScreen<?> container
+                    && isModeSelectionScreen(container)) {
+                if (++modeMenuTicks >= 12 && !clickedMode && client.gameMode != null) {
                     try {
-                        int targetSlot = 22;
-                        if (targetSlot >= 0 && targetSlot < client.player.containerMenu.slots.size()) {
-                            client.gameMode.handleInventoryMouseClick(
-                                client.player.containerMenu.containerId,
-                                targetSlot, 0, ClickType.PICKUP, client.player
-                            );
+                        int targetSlot = findGriefSlot(client);
+                        if (targetSlot >= 0) {
+                            client.gameMode.handleInventoryMouseClick(client.player.containerMenu.containerId,
+                                targetSlot, 0, ClickType.PICKUP, client.player);
                             clickedMode = true;
                         }
-                    } catch (RuntimeException ignored) {
-                        // The server may replace the menu while it is being opened.
-                    }
+                    } catch (RuntimeException ignored) { }
                     modeMenuTicks = 0;
                 }
             } else {
