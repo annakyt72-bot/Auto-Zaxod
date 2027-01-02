@@ -4,6 +4,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -28,6 +29,7 @@ public class AutoZaxodClient implements ClientModInitializer {
     private static int hubStarDelay = -1;
     private static boolean clickedHubStar = false;
     private static boolean acceptedResourcePack = false;
+    private static boolean loginCommandSent = false;
 
     @Override public void onInitializeClient() {
         openMenu = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.autozaxod.open", GLFW.GLFW_KEY_GRAVE_ACCENT, KeyMapping.Category.MISC));
@@ -35,14 +37,35 @@ public class AutoZaxodClient implements ClientModInitializer {
             hubStarDelay = 30;
             clickedHubStar = false;
             acceptedResourcePack = false;
+            loginCommandSent = false;
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             hubStarDelay = -1;
             clickedHubStar = false;
             acceptedResourcePack = false;
+            loginCommandSent = false;
             if (CONFIG.autoReconnect) {
                 reconnectTicks = Math.max(20, CONFIG.reconnectDelaySeconds * 20);
                 clickedMode = false;
+            }
+        });
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            String text = message.getString().toLowerCase(java.util.Locale.ROOT);
+            boolean asksForPassword = text.contains("парол")
+                || text.contains("/login")
+                || text.contains("/l ")
+                || text.contains("please log in")
+                || text.contains("please login")
+                || text.contains("authenticate");
+            if (asksForPassword && !loginCommandSent && CONFIG.loginPassword != null
+                    && !CONFIG.loginPassword.isBlank()) {
+                Minecraft.getInstance().execute(() -> {
+                    Minecraft client = Minecraft.getInstance();
+                    if (client.player != null && !loginCommandSent) {
+                        client.player.connection.sendCommand("l " + CONFIG.loginPassword);
+                        loginCommandSent = true;
+                    }
+                });
             }
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
