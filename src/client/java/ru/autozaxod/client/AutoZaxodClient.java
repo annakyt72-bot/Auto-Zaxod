@@ -56,13 +56,14 @@ public class AutoZaxodClient implements ClientModInitializer {
     private static boolean isModeSelectionScreen(AbstractContainerScreen<?> screen) {
         String title = screen.getTitle().getString().toLowerCase(java.util.Locale.ROOT);
         return title.contains("выбор") || title.contains("режим") || title.contains("сервер")
-            || title.contains("гриф") || title.contains("selector") || title.contains("game mode");
+            || title.contains("гриф") || title.contains("поиск") || title.contains("игров") || title.contains("selector") || title.contains("game mode");
     }
 
     private static int findGriefSlot(Minecraft client) {
         if (client.player == null) return -1;
         var menu = client.player.containerMenu;
-        for (int i = 0; i < menu.slots.size(); i++) {
+        int menuSlotCount = Math.max(0, menu.slots.size() - 36);
+        for (int i = 0; i < menuSlotCount; i++) {
             var stack = menu.getSlot(i).getItem();
             if (stack.isEmpty()) continue;
             String name = stack.getHoverName().getString().toLowerCase(java.util.Locale.ROOT);
@@ -71,7 +72,9 @@ public class AutoZaxodClient implements ClientModInitializer {
         for (int i = 0; i < menu.slots.size(); i++) {
             var stack = menu.getSlot(i).getItem();
             if (stack.is(Items.LIME_CONCRETE) || stack.is(Items.GREEN_CONCRETE)
-                    || stack.is(Items.EMERALD_BLOCK) || stack.is(Items.LIME_WOOL)) return i;
+                    || stack.is(Items.EMERALD_BLOCK) || stack.is(Items.LIME_WOOL)
+                    || stack.is(Items.SLIME_BLOCK) || stack.is(Items.LIME_STAINED_GLASS)
+                    || stack.is(Items.GREEN_STAINED_GLASS)) return i;
         }
         return -1;
     }
