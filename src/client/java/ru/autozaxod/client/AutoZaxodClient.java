@@ -69,7 +69,7 @@ public class AutoZaxodClient implements ClientModInitializer {
             String name = stack.getHoverName().getString().toLowerCase(java.util.Locale.ROOT);
             if (name.contains("гриф") || name.contains("grief")) return i;
         }
-        for (int i = 0; i < menu.slots.size(); i++) {
+        for (int i = 0; i < menuSlotCount; i++) {
             var stack = menu.getSlot(i).getItem();
             if (stack.is(Items.LIME_CONCRETE) || stack.is(Items.GREEN_CONCRETE)
                     || stack.is(Items.EMERALD_BLOCK) || stack.is(Items.LIME_WOOL)
