@@ -100,7 +100,7 @@ public class AutoZaxodClient implements ClientModInitializer {
                     loginRetryTicks--;
                 } else if (CONFIG.loginPassword != null && !CONFIG.loginPassword.isBlank()) {
                     client.player.connection.sendCommand("login " + CONFIG.loginPassword);
-                    loginRetryTicks = 60;
+                    loginRetryTicks = 100;
                 }
             }
             if (client.screen instanceof ConfirmScreen && !acceptedResourcePack) {
