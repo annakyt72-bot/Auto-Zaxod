@@ -45,7 +45,8 @@ public class AutoZaxodClient implements ClientModInitializer {
             hubStarDelay = -1;
             clickedHubStar = false;
             acceptedResourcePack = false;
-            loginCommandSent = false;
+            loginPending = false;
+            loginRetryTicks = 0;
             if (CONFIG.autoReconnect) {
                 reconnectTicks = Math.max(20, CONFIG.reconnectDelaySeconds * 20);
                 clickedMode = false;
