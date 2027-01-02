@@ -31,6 +31,7 @@ public class AutoZaxodClient implements ClientModInitializer {
     private static boolean acceptedResourcePack = false;
     private static boolean loginPending = false;
     private static int loginRetryTicks = 0;
+    private static int loginCooldownTicks = 0;
 
     private static void handleServerMessage(Component message) {
         String text = message.getString().toLowerCase(java.util.Locale.ROOT);
@@ -49,10 +50,12 @@ public class AutoZaxodClient implements ClientModInitializer {
         if (loginSucceeded) {
             loginPending = false;
             loginRetryTicks = 0;
+            loginCooldownTicks = 0;
         } else if (asksForPassword && CONFIG.loginPassword != null
                 && !CONFIG.loginPassword.isBlank()) {
             Minecraft.getInstance().execute(() -> {
-                if (Minecraft.getInstance().player != null && !loginPending) {
+                if (Minecraft.getInstance().player != null
+                        && !loginPending && loginCooldownTicks <= 0) {
                     loginPending = true;
                     loginRetryTicks = 500;
                 }
@@ -68,6 +71,7 @@ public class AutoZaxodClient implements ClientModInitializer {
             acceptedResourcePack = false;
             loginPending = false;
             loginRetryTicks = 0;
+            loginCooldownTicks = 0;
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             hubStarDelay = -1;
@@ -75,6 +79,7 @@ public class AutoZaxodClient implements ClientModInitializer {
             acceptedResourcePack = false;
             loginPending = false;
             loginRetryTicks = 0;
+            loginCooldownTicks = 0;
             if (CONFIG.autoReconnect) {
                 reconnectTicks = Math.max(20, CONFIG.reconnectDelaySeconds * 20);
                 clickedMode = false;
@@ -85,22 +90,14 @@ public class AutoZaxodClient implements ClientModInitializer {
             handleServerMessage(message));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openMenu.consumeClick()) client.setScreen(new AutoZaxodScreen());
+            if (loginCooldownTicks > 0) loginCooldownTicks--;
             if (loginPending && client.player != null) {
-                boolean hubReady = false;
-                for (int slot = 0; slot < 9; slot++) {
-                    if (client.player.getInventory().getItem(slot).is(Items.NETHER_STAR)) {
-                        hubReady = true;
-                        break;
-                    }
-                }
-                if (hubReady) {
-                    loginPending = false;
-                    loginRetryTicks = 0;
-                } else if (loginRetryTicks > 0) {
+                if (loginRetryTicks > 0) {
                     loginRetryTicks--;
-                } else if (CONFIG.loginPassword != null && !CONFIG.loginPassword.isBlank()) {
+                } else {
                     client.player.connection.sendCommand("login " + CONFIG.loginPassword);
-                    loginRetryTicks = 500;
+                    loginPending = false;
+                    loginCooldownTicks = 500;
                 }
             }
             if (client.screen instanceof ConfirmScreen && !acceptedResourcePack) {
