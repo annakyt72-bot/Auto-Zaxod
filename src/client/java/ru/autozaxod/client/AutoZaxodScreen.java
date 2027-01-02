@@ -5,8 +5,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
-import net.minecraft.util.FormattedCharSequence;
 
 public class AutoZaxodScreen extends Screen {
     private EditBox address, delay, password;
@@ -25,8 +23,6 @@ public class AutoZaxodScreen extends Screen {
         password = new EditBox(font, cx - 105, top + 88, 210, 20, Component.literal("Пароль CrystalCraft"));
         password.setValue(AutoZaxodClient.CONFIG.loginPassword == null ? "" : AutoZaxodClient.CONFIG.loginPassword);
         password.setHint(Component.literal("Пароль для команды /l"));
-        password.setFormatter((value, cursor) ->
-            FormattedCharSequence.forward("*".repeat(value.length()), Style.EMPTY));
         addRenderableWidget(password);
 
         delay = new EditBox(font, cx - 105, top + 128, 65, 20, Component.literal("Секунды"));
