@@ -54,7 +54,7 @@ public class AutoZaxodClient implements ClientModInitializer {
             Minecraft.getInstance().execute(() -> {
                 if (Minecraft.getInstance().player != null && !loginPending) {
                     loginPending = true;
-                    loginRetryTicks = 0;
+                    loginRetryTicks = 200;
                 }
             });
         }
@@ -100,7 +100,7 @@ public class AutoZaxodClient implements ClientModInitializer {
                     loginRetryTicks--;
                 } else if (CONFIG.loginPassword != null && !CONFIG.loginPassword.isBlank()) {
                     client.player.connection.sendCommand("login " + CONFIG.loginPassword);
-                    loginRetryTicks = 100;
+                    loginRetryTicks = 200;
                 }
             }
             if (client.screen instanceof ConfirmScreen && !acceptedResourcePack) {
