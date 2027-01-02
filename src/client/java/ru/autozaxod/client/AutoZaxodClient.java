@@ -32,6 +32,34 @@ public class AutoZaxodClient implements ClientModInitializer {
     private static boolean loginPending = false;
     private static int loginRetryTicks = 0;
 
+    private static void handleServerMessage(Component message) {
+        String text = message.getString().toLowerCase(java.util.Locale.ROOT);
+        boolean asksForPassword = text.contains("парол")
+            || text.contains("/login")
+            || text.contains("/l ")
+            || text.contains("please log in")
+            || text.contains("please login")
+            || text.contains("authenticate");
+        boolean loginSucceeded = text.contains("успешно авториз")
+            || text.contains("авторизация успеш")
+            || text.contains("добро пожаловать")
+            || text.contains("logged in")
+            || text.contains("successfully logged")
+            || text.contains("login successful");
+        if (loginSucceeded) {
+            loginPending = false;
+            loginRetryTicks = 0;
+        } else if (asksForPassword && CONFIG.loginPassword != null
+                && !CONFIG.loginPassword.isBlank()) {
+            Minecraft.getInstance().execute(() -> {
+                if (Minecraft.getInstance().player != null) {
+                    loginPending = true;
+                    loginRetryTicks = 0;
+                }
+            });
+        }
+    }
+
     @Override public void onInitializeClient() {
         openMenu = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.autozaxod.open", GLFW.GLFW_KEY_GRAVE_ACCENT, KeyMapping.Category.MISC));
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
@@ -52,25 +80,9 @@ public class AutoZaxodClient implements ClientModInitializer {
                 clickedMode = false;
             }
         });
-        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
-            String text = message.getString().toLowerCase(java.util.Locale.ROOT);
-            boolean asksForPassword = text.contains("парол")
-                || text.contains("/login")
-                || text.contains("/l ")
-                || text.contains("please log in")
-                || text.contains("please login")
-                || text.contains("authenticate");
-            if (asksForPassword && CONFIG.loginPassword != null
-                    && !CONFIG.loginPassword.isBlank()) {
-                Minecraft.getInstance().execute(() -> {
-                    Minecraft client = Minecraft.getInstance();
-                    if (client.player != null) {
-                        loginPending = true;
-                        loginRetryTicks = 0;
-                    }
-                });
-            }
-        });
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> handleServerMessage(message));
+        ClientReceiveMessageEvents.CHAT.register((message, signedMessage, sender, params, receptionTimestamp) ->
+            handleServerMessage(message));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openMenu.consumeClick()) client.setScreen(new AutoZaxodScreen());
             if (loginPending && client.player != null) {
@@ -87,7 +99,7 @@ public class AutoZaxodClient implements ClientModInitializer {
                 } else if (loginRetryTicks > 0) {
                     loginRetryTicks--;
                 } else if (CONFIG.loginPassword != null && !CONFIG.loginPassword.isBlank()) {
-                    client.player.connection.sendCommand("l " + CONFIG.loginPassword);
+                    client.player.connection.sendCommand("login " + CONFIG.loginPassword);
                     loginRetryTicks = 60;
                 }
             }
