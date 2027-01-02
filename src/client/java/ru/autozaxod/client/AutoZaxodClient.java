@@ -32,6 +32,7 @@ public class AutoZaxodClient implements ClientModInitializer {
     private static boolean loginPending = false;
     private static int loginRetryTicks = 0;
     private static int loginCooldownTicks = 0;
+    private static boolean loginAttempted = false;
 
     private static void handleServerMessage(Component message) {
         String text = message.getString().toLowerCase(java.util.Locale.ROOT);
@@ -52,10 +53,10 @@ public class AutoZaxodClient implements ClientModInitializer {
             loginRetryTicks = 0;
             loginCooldownTicks = 0;
         } else if (asksForPassword && CONFIG.loginPassword != null
-                && !CONFIG.loginPassword.isBlank()) {
+                && !CONFIG.loginPassword.isBlank() && !loginAttempted) {
             Minecraft.getInstance().execute(() -> {
                 if (Minecraft.getInstance().player != null
-                        && !loginPending && loginCooldownTicks <= 0) {
+                        && !loginPending && !loginAttempted && loginCooldownTicks <= 0) {
                     loginPending = true;
                     loginRetryTicks = 500;
                 }
@@ -72,6 +73,7 @@ public class AutoZaxodClient implements ClientModInitializer {
             loginPending = false;
             loginRetryTicks = 0;
             loginCooldownTicks = 0;
+            loginAttempted = false;
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             hubStarDelay = -1;
@@ -80,6 +82,7 @@ public class AutoZaxodClient implements ClientModInitializer {
             loginPending = false;
             loginRetryTicks = 0;
             loginCooldownTicks = 0;
+            loginAttempted = false;
             if (CONFIG.autoReconnect) {
                 reconnectTicks = Math.max(20, CONFIG.reconnectDelaySeconds * 20);
                 clickedMode = false;
@@ -97,7 +100,8 @@ public class AutoZaxodClient implements ClientModInitializer {
                 } else {
                     client.player.connection.sendCommand("login " + CONFIG.loginPassword);
                     loginPending = false;
-                    loginCooldownTicks = 500;
+                    loginAttempted = true;
+                    loginCooldownTicks = 0;
                 }
             }
             if (client.screen instanceof ConfirmScreen && !acceptedResourcePack) {
