@@ -92,10 +92,18 @@ public class AutoZaxodClient implements ClientModInitializer {
                 if (loginRetryTicks > 0) {
                     loginRetryTicks--;
                 } else {
-                    client.player.connection.sendCommand("login " + CONFIG.loginPassword);
-                    loginPending = false;
-                    loginAttempted = true;
-                    loginCooldownTicks = 0;
+                    try {
+                        if (client.player.connection != null && CONFIG.loginPassword != null
+                                && !CONFIG.loginPassword.isBlank()) {
+                            client.player.connection.sendCommand("login " + CONFIG.loginPassword);
+                            loginAttempted = true;
+                        }
+                    } catch (RuntimeException ignored) {
+                        // Connection may have closed between the tick and command send.
+                    } finally {
+                        loginPending = false;
+                        loginRetryTicks = 0;
+                    }
                 }
             }
             // Resource-pack confirmation is left to Minecraft's native screen
@@ -104,27 +112,48 @@ public class AutoZaxodClient implements ClientModInitializer {
                 if (hubStarDelay > 0) {
                     hubStarDelay--;
                 } else {
-                    for (int slot = 0; slot < 9; slot++) {
-                        if (client.player.getInventory().getItem(slot).is(Items.NETHER_STAR)) {
-                            client.player.getInventory().setSelectedSlot(slot);
-                            client.gameMode.useItem(client.player, InteractionHand.MAIN_HAND);
-                            clickedHubStar = true;
-                            hubStarDelay = -1;
-                            break;
+                    try {
+                        for (int slot = 0; slot < 9; slot++) {
+                            if (client.player.getInventory().getItem(slot).is(Items.NETHER_STAR)) {
+                                client.player.getInventory().setSelectedSlot(slot);
+                                client.gameMode.useItem(client.player, InteractionHand.MAIN_HAND);
+                                clickedHubStar = true;
+                                hubStarDelay = -1;
+                                break;
+                            }
                         }
+                    } catch (RuntimeException ignored) {
+                        // Ignore transient inventory/game-mode changes during server transitions.
                     }
                     if (!clickedHubStar) hubStarDelay = 10;
                 }
             }
             if (client.player == null && client.level == null && reconnectTicks >= 0 && --reconnectTicks <= 0) {
                 reconnectTicks = -1;
-                ServerData server = new ServerData("CrystalCraft", CONFIG.serverAddress, ServerData.Type.OTHER);
-                ConnectScreen.startConnecting(new TitleScreen(), client, ServerAddress.parseString(CONFIG.serverAddress), server, false, null);
+                try {
+                    String address = CONFIG.serverAddress == null ? "" : CONFIG.serverAddress.trim();
+                    if (!address.isEmpty()) {
+                        ServerData server = new ServerData("CrystalCraft", address, ServerData.Type.OTHER);
+                        ConnectScreen.startConnecting(new TitleScreen(), client, ServerAddress.parseString(address), server, false, null);
+                    }
+                } catch (RuntimeException ignored) {
+                    reconnectTicks = Math.max(20, CONFIG.reconnectDelaySeconds * 20);
+                }
             }
             if (client.player != null && client.screen != null && client.screen.getTitle().getString().toLowerCase().contains("выбор режима")) {
                 if (++modeMenuTicks >= 8 && !clickedMode && client.gameMode != null) {
-                    client.gameMode.handleInventoryMouseClick(client.player.containerMenu.containerId, 22, 0, ClickType.PICKUP, client.player);
-                    clickedMode = true;
+                    try {
+                        int targetSlot = 22;
+                        if (targetSlot >= 0 && targetSlot < client.player.containerMenu.slots.size()) {
+                            client.gameMode.handleInventoryMouseClick(
+                                client.player.containerMenu.containerId,
+                                targetSlot, 0, ClickType.PICKUP, client.player
+                            );
+                            clickedMode = true;
+                        }
+                    } catch (RuntimeException ignored) {
+                        // The server may replace the menu while it is being opened.
+                    }
                     modeMenuTicks = 0;
                 }
             } else {
