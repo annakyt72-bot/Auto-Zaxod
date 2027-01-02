@@ -52,7 +52,7 @@ public class AutoZaxodClient implements ClientModInitializer {
         } else if (asksForPassword && CONFIG.loginPassword != null
                 && !CONFIG.loginPassword.isBlank()) {
             Minecraft.getInstance().execute(() -> {
-                if (Minecraft.getInstance().player != null) {
+                if (Minecraft.getInstance().player != null && !loginPending) {
                     loginPending = true;
                     loginRetryTicks = 0;
                 }
