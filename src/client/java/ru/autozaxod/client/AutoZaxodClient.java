@@ -29,7 +29,8 @@ public class AutoZaxodClient implements ClientModInitializer {
     private static int hubStarDelay = -1;
     private static boolean clickedHubStar = false;
     private static boolean acceptedResourcePack = false;
-    private static boolean loginCommandSent = false;
+    private static boolean loginPending = false;
+    private static int loginRetryTicks = 0;
 
     @Override public void onInitializeClient() {
         openMenu = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.autozaxod.open", GLFW.GLFW_KEY_GRAVE_ACCENT, KeyMapping.Category.MISC));
@@ -37,7 +38,8 @@ public class AutoZaxodClient implements ClientModInitializer {
             hubStarDelay = 30;
             clickedHubStar = false;
             acceptedResourcePack = false;
-            loginCommandSent = false;
+            loginPending = false;
+            loginRetryTicks = 0;
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             hubStarDelay = -1;
@@ -57,19 +59,37 @@ public class AutoZaxodClient implements ClientModInitializer {
                 || text.contains("please log in")
                 || text.contains("please login")
                 || text.contains("authenticate");
-            if (asksForPassword && !loginCommandSent && CONFIG.loginPassword != null
+            if (asksForPassword && CONFIG.loginPassword != null
                     && !CONFIG.loginPassword.isBlank()) {
                 Minecraft.getInstance().execute(() -> {
                     Minecraft client = Minecraft.getInstance();
-                    if (client.player != null && !loginCommandSent) {
-                        client.player.connection.sendCommand("l " + CONFIG.loginPassword);
-                        loginCommandSent = true;
+                    if (client.player != null) {
+                        loginPending = true;
+                        loginRetryTicks = 0;
                     }
                 });
             }
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openMenu.consumeClick()) client.setScreen(new AutoZaxodScreen());
+            if (loginPending && client.player != null) {
+                boolean hubReady = false;
+                for (int slot = 0; slot < 9; slot++) {
+                    if (client.player.getInventory().getItem(slot).is(Items.NETHER_STAR)) {
+                        hubReady = true;
+                        break;
+                    }
+                }
+                if (hubReady) {
+                    loginPending = false;
+                    loginRetryTicks = 0;
+                } else if (loginRetryTicks > 0) {
+                    loginRetryTicks--;
+                } else if (CONFIG.loginPassword != null && !CONFIG.loginPassword.isBlank()) {
+                    client.player.connection.sendCommand("l " + CONFIG.loginPassword);
+                    loginRetryTicks = 60;
+                }
+            }
             if (client.screen instanceof ConfirmScreen && !acceptedResourcePack) {
                 for (var element : client.screen.children()) {
                     if (element instanceof Button button) {
