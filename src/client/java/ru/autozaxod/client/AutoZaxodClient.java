@@ -8,9 +8,6 @@ import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
-import net.minecraft.client.gui.screens.ConfirmScreen;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
@@ -28,7 +25,6 @@ public class AutoZaxodClient implements ClientModInitializer {
     private static boolean clickedMode = false;
     private static int hubStarDelay = -1;
     private static boolean clickedHubStar = false;
-    private static boolean acceptedResourcePack = false;
     private static boolean loginPending = false;
     private static int loginRetryTicks = 0;
     private static int loginCooldownTicks = 0;
@@ -69,7 +65,6 @@ public class AutoZaxodClient implements ClientModInitializer {
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             hubStarDelay = 30;
             clickedHubStar = false;
-            acceptedResourcePack = false;
             loginPending = false;
             loginRetryTicks = 0;
             loginCooldownTicks = 0;
@@ -78,7 +73,6 @@ public class AutoZaxodClient implements ClientModInitializer {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             hubStarDelay = -1;
             clickedHubStar = false;
-            acceptedResourcePack = false;
             loginPending = false;
             loginRetryTicks = 0;
             loginCooldownTicks = 0;
@@ -104,19 +98,8 @@ public class AutoZaxodClient implements ClientModInitializer {
                     loginCooldownTicks = 0;
                 }
             }
-            if (client.screen instanceof ConfirmScreen && !acceptedResourcePack) {
-                for (var element : client.screen.children()) {
-                    if (element instanceof Button button) {
-                        String label = button.getMessage().getString().trim().toLowerCase();
-                        if (label.equals("да") || label.equals("yes")) {
-                            client.screen.setFocused(button);
-                            button.onPress(new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0));
-                            acceptedResourcePack = true;
-                            break;
-                        }
-                    }
-                }
-            }
+            // Resource-pack confirmation is left to Minecraft's native screen
+            // to avoid invoking button callbacks directly from the tick loop.
             if (hubStarDelay >= 0 && client.player != null && client.gameMode != null && !clickedHubStar) {
                 if (hubStarDelay > 0) {
                     hubStarDelay--;
